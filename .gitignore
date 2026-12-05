@@ -3,3 +3,7 @@ __pycache__/
 .pytest_cache/
 service_account.json
 *.key.json
+# ai_companies: company data must never be committed (public repo)
+ai_companies_data/
+local_data/
+*.local.csv
