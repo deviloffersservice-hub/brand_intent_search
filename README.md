@@ -128,7 +128,7 @@ refuses to write anywhere else inside the repo.
 
 | Source | What counts |
 |---|---|
-| Homepage | Regex: services words (staffing, consulting, IT services, outsourcing, offshore, development company, solutions provider, recruitment, training institute, upskilling/certification programmes...) vs product words (platform, pricing, book a demo, API, sign up...); AI words. A careers-page link is followed once. |
+| Homepage | Regex: services words (staffing, consulting, IT services, outsourcing, offshore, development company, solutions provider, recruitment, training institute, upskilling/certification programmes, IT-services phrasing like "digital transformation", "development services", "dedicated teams"...; a page that says "services" nearly as often as product words counts as one more services signal) vs product words (platform, pricing, book a demo, API, sign up...); AI words. A careers-page link is followed once. |
 | Global job boards | Public APIs of Greenhouse, Lever, Ashby, Workable, SmartRecruiters. Board names come from links on the site (homepage or careers page), else guesses from the domain and name (Greenhouse, Lever, Ashby only: Workable rate-limits guessing, and SmartRecruiters' robots.txt disallows its API for other bots, so those are used only when linked). A guessed board counts only if its data, a job URL or the first job page names the company's domain. |
 | Indian job boards | Keka (`/careers/api/jobs/default/active`), Zoho Recruit (jobs embedded in the careers page), Freshteam (JobPosting on each job page), Darwinbox (only when linked, and only if the page carries JobPosting data). Linked boards first, then guesses from the domain; a guessed board counts only if its company name or website matches. |
 | Own careers page | schema.org `JobPosting` (JSON-LD) with `datePosted` on the homepage or careers page. |
@@ -153,6 +153,8 @@ No LinkedIn or X.
 
 Undated or older evidence is "stale" and never qualifies. Each row has a one-line reason and the evidence
 date and URL.
+
+Rows in the clean list get `fit` = "AI product", or "AI product (check: possible services firm)" when the page had any services signal or the name looks like a services firm (Technologies, Solutions, Labs...).
 
 **Manual review** lives in a local CSV passed with `--overrides` (`domain,verdict,fit,notes`; empty cells
 keep the pipeline's value). Use it to drop a company, demote one, tag `fit` (e.g. "AI-adjacent") or add notes.

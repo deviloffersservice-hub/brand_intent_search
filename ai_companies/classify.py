@@ -21,6 +21,15 @@ SERVICES_PATTERNS = [
     # training institutes / education programmes
     r"\bupskill(?:ing)?\b", r"\b(?:executive|certification|certificate|pg|post ?graduate|degree) "
     r"(?:programs?|programmes?|courses?)\b", r"\benrol(?:l)? now\b", r"\badmissions?\b",
+    # IT services / consulting phrasing
+    r"\bdigital transformation\b", r"\btechnology partner\b", r"\bdevelopment services\b", r"\bour services\b",
+    r"\bservices we offer\b", r"\bdedicated (?:development )?teams?\b", r"\bnearshore\b",
+    r"\b(?:data|digital|product|software|cloud|ai) engineering services\b",
+    r"\b(?:ai|data|analytics|cloud|salesforce|microsoft|sap) consult", r"\bit solutions\b",
+    r"\b(?:microsoft|salesforce|aws|google cloud|sap|servicenow) (?:gold |solutions |consulting )?partner\b",
+    r"\bend-to-end (?:software|it|digital|technology) (?:services|solutions)\b",
+    r"\bservices\s*(?:&|and)\s*solutions\b", r"\bsolutions\s*(?:&|and)\s*services\b",
+    r"\bhire (?:an? )?(?:ai|ml|python|react|full[- ]stack) (?:developers?|engineers?)\b",
 ]
 PRODUCT_PATTERNS = [
     r"\bplatform\b", r"\bpricing\b", r"\b(?:book|request|get|schedule) a demo\b", r"\bapi\b",
@@ -72,8 +81,23 @@ def _hits(patterns, text: str) -> tuple[str, ...]:
     return tuple(m.group(0).lower() for m in found if m)
 
 
+SERVICES_WORD_RE = re.compile(r"\bservices?\b", re.I)
+PRODUCT_WORD_RE = re.compile(r"\bplatform\b|\bproducts?\b|\bpricing\b|\bdemo\b|\bsign ?up\b|\bfree trial\b|\bapi\b",
+                             re.I)
+SERVICES_HEAVY_MIN = 6  # "services" said at least this often...
+SERVICES_HEAVY_RATIO = 0.75  # ...and nearly as often as product words: one more services signal
+# Words common in IT-services firm names; only used to flag rows for a manual check.
+SERVICES_LIKE_NAME_RE = re.compile(r"\b(?:technologies|technology|solutions|systems|infotech|infosystems|softech|"
+                                   r"software|labs|global|it|consultants?|services|innovations)\b", re.I)
+
+
+def services_heavy(text: str) -> bool:
+    s, p = len(SERVICES_WORD_RE.findall(text)), len(PRODUCT_WORD_RE.findall(text))
+    return s >= SERVICES_HEAVY_MIN and s >= SERVICES_HEAVY_RATIO * p
+
+
 def classify_text(text: str, name: str = "") -> PageClass:
-    services = _hits(_SERVICES, text)
+    services = _hits(_SERVICES, text) + (("services-heavy page",) if services_heavy(text) else ())
     if name and SERVICES_NAME_RE.search(name):
         services = services + ("name:" + SERVICES_NAME_RE.search(name).group(0).lower(),)
     product = _hits(_PRODUCT, text)

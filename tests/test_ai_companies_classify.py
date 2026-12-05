@@ -55,3 +55,23 @@ def test_careers_link_same_site_only():
 def test_education_programmes_count_as_services():
     text = "Upskill with our executive programs in AI. Enroll now. Admissions open. Pricing. Sign up."
     assert classify_text(text, "Acme Academy AI").business == SERVICES
+
+
+def test_it_services_phrasing_and_services_heavy_pages():
+    text = "Digital transformation partner. Our services: AI engineering services, dedicated teams. Platform."
+    assert classify_text(text, "Globex").business == SERVICES
+    heavy = "services " * 8 + "platform " * 4 + "nearshore delivery"
+    c = classify_text(heavy, "Globex")
+    assert "services-heavy page" in c.services_hits and c.business == SERVICES
+    product = "services " * 3 + "platform pricing api demo sign up " * 4
+    assert classify_text(product, "Acme AI").business == PRODUCT
+
+
+def test_fit_flags_possible_services_firms():
+    from ai_companies.run import FIT_CHECK, FIT_DEFAULT, fit_for
+    from ai_companies.seeds import Seed
+    clean = classify_text("Generative AI platform. Pricing. Sign up.", "Acme AI")
+    assert fit_for(Seed("Acme AI", "acme.test", "seg1", "51-500", "q"), clean) == FIT_DEFAULT
+    assert fit_for(Seed("Globex Technologies", "globex.test", "seg1", "51-500", "q"), clean) == FIT_CHECK
+    hinted = classify_text("Generative AI platform. Pricing. Sign up. Offshore team.", "Acme AI")
+    assert fit_for(Seed("Acme AI", "acme.test", "seg1", "51-500", "q"), hinted) == FIT_CHECK

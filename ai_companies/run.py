@@ -32,6 +32,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 IGNORED_DATA_DIRS = {"ai_companies_data", "local_data"}  # listed in .gitignore
 NEWS_MAX_REFUSALS = 3  # Google News answering 429/503 this many times in a row: stop asking this run
 FIT_DEFAULT = "AI product"
+FIT_CHECK = "AI product (check: possible services firm)"
 
 
 class Stats:
@@ -197,6 +198,13 @@ def research(seed: Seed, fetcher, gate: NewsGate, pool, cutoff: date, today: dat
     return build_row(seed, site, jobs, shown, v, cutoff, today)
 
 
+def fit_for(seed: Seed, page) -> str:
+    """'AI product', or a flag for a manual check when the page or name hints at a services firm."""
+    if (page and page.services_hits) or classify.SERVICES_LIKE_NAME_RE.search(seed.name):
+        return FIT_CHECK
+    return FIT_DEFAULT
+
+
 def build_row(seed: Seed, site: Site, jobs, shown, v, cutoff: date, today: date) -> dict:
     page, top = site.page, (shown[0] if shown else None)
     if v.evidence_type == EVIDENCE_JOBS:
@@ -209,7 +217,7 @@ def build_row(seed: Seed, site: Site, jobs, shown, v, cutoff: date, today: date)
         ev_date, ev_url = "", ""
     return {
         "name": seed.name, "domain": seed.domain, "segment": seed.segment, "size_bucket": seed.size_bucket,
-        "verdict": v.verdict, "fit": FIT_DEFAULT if v.verdict in (QUALIFIES, SMALL, APOLLO_ONLY) else "",
+        "verdict": v.verdict, "fit": fit_for(seed, page) if v.verdict in (QUALIFIES, SMALL, APOLLO_ONLY) else "",
         "reason": v.reason, "freshness": v.freshness, "evidence_type": v.evidence_type,
         "evidence_date": ev_date or "", "evidence_url": ev_url or "",
         "notes": APOLLO_NOTE if v.verdict == APOLLO_ONLY else "",
