@@ -96,6 +96,9 @@ def find_jobs(fetcher, seed: Seed, boards, cutoff: date, today: date, stats: Sta
         if not resp.ok:
             continue
         jobs = ats.parse_jobs(provider, resp.text, token)
+        if jobs and (provider, token) not in boards and not ats.board_matches(resp.text, seed.name, seed.domain):
+            stats.add("ATS: guessed board is another company, skipped")
+            continue
         if jobs:
             stats.add(f"ATS: {provider} board found")
             summary = ats.summarize(provider, token, jobs, cutoff, today)

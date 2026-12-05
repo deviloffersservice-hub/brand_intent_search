@@ -59,3 +59,11 @@ def test_token_guesses_and_urls():
     assert token_guesses("Acme AI, Inc.", "www.acme.ai", 3) == ["acme", "acmeai", "acme-ai"]
     assert token_guesses("Acme AI", "acme.ai", 2) == ["acme", "acmeai"]
     assert api_url("lever", "acme") == "https://api.lever.co/v0/postings/acme?mode=json"
+
+
+def test_guessed_board_must_mention_the_company():
+    from ai_companies.ats import board_matches
+    other = json.dumps({"jobs": [{"title": "Analyst", "content": "Join Acme Technology Services, Inc."}]})
+    assert not board_matches(other, "Acme.AI", "acme.ai")
+    assert board_matches(json.dumps({"jobs": [{"content": "About Acme.AI: we build agents"}]}), "Acme.AI", "acme.ai")
+    assert board_matches('{"jobs": [{"content": "see https://acme.ai"}]}', "Acme Labs", "acme.ai")

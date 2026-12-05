@@ -124,3 +124,13 @@ def test_workable_is_not_guessed_only_followed_from_links():
     run.find_jobs(fake, Seed("Acme AI", "acme.test", "seg1", "51-500", "q"), [("workable", "acme-ai")],
                   CUTOFF, TODAY, run.Stats())
     assert fake.seen[0] == "https://apply.workable.com/api/v1/widget/accounts/acme-ai"
+
+
+def test_guessed_board_of_another_company_is_skipped():
+    other = json.dumps({"jobs": [{"title": "Dev", "location": {"name": "Pune"}, "first_published": "2026-11-25",
+                                  "absolute_url": "u", "content": "Globex Technology Services"}]})
+    fake = FakeFetcher({"https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true": other})
+    seed = Seed("Acme AI", "acme.test", "seg1", "51-500", "q")
+    assert run.find_jobs(fake, seed, [], CUTOFF, TODAY, run.Stats()) is None
+    linked = run.find_jobs(fake, seed, [("greenhouse", "acme")], CUTOFF, TODAY, run.Stats())
+    assert linked is not None and linked.india_fresh == 1  # a board the site links to is trusted

@@ -143,6 +143,15 @@ def summarize(provider: str, token: str, jobs: list[Job], cutoff: date, today: d
                      newest.url if newest else "", newest.title if newest else "")
 
 
+def board_matches(text: str, name: str, domain: str) -> bool:
+    """A guessed board belongs to the company only if its jobs mention the company's domain or name."""
+    low = text.lower()
+    if domain and domain.lower() in low:
+        return True
+    bare = re.sub(r"\s+", " ", LEGAL_SUFFIX_RE.sub(" ", name)).strip(" ,.-").lower()
+    return bool(bare) and re.search(r"(?<![a-z0-9])" + re.escape(bare) + r"(?![a-z0-9])", low) is not None
+
+
 def token_guesses(name: str, domain: str, limit: int) -> list[str]:
     """Likely board names: the domain's first label ('acme' from acme.ai) and the name squashed ('acmeai')."""
     stem = (domain or "").lower().removeprefix("www.").split(".")[0]
