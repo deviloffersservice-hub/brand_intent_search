@@ -96,3 +96,64 @@ Environment variables, defaults in `brand_intent/config.py`:
 
 Search phrases rotate every run (`brand_intent/queries.py`), so over a day every phrase is used
 without asking too much of the search engines at once.
+
+# AI companies research (`ai_companies/`)
+
+Finds **AI product companies** for cold outreach in three segments, using only evidence from the
+**last 30 days**:
+
+| Segment | Meaning |
+|---|---|
+| `seg1` | US HQ with an India focus (India team/hiring, or selling into India) |
+| `seg2` | India HQ |
+| `seg3` | HQ outside the US and India, with an India team |
+
+Size: 51-500 staff (`qualifies`); 11-50 is a separate `small` bucket. IT services, staffing, consulting,
+outsourcing, dev shops, training institutes and agencies are rejected.
+
+**Data stays local.** This repo is public, so seeds, the leave-out list and results are never committed.
+Keep them outside the repo, or in `ai_companies_data/` or `local_data/` (both git-ignored). The runner
+refuses to write anywhere else inside the repo.
+
+## Inputs (local files)
+
+- `seeds.csv`: `name,domain,segment,size_bucket,query`. Build it from raw tab-separated exports
+  (`name, domain, segment, size_bucket, query, id`) with `python -m ai_companies.seeds RAW.tsv ... --out seeds.csv`;
+  rows are merged per company and segment.
+- `leaveout.csv`: `name,domain,source` for companies already in outreach. Matched on domain first
+  (registrable part, so `app.acme.ai` = `acme.ai`), then on the exact normalized name (only legal suffixes
+  like Inc/Ltd/Pvt are dropped, so "Acme AI Labs" does not match "Acme").
+
+## What it checks per company (free, no keys)
+
+| Source | What counts |
+|---|---|
+| Homepage | Regex: services words (staffing, consulting, IT services, outsourcing, offshore, development company, solutions provider, recruitment, training institute...) vs product words (platform, pricing, book a demo, API, sign up...); AI words. A link to a job board or careers page is followed once. |
+| Job boards | Public APIs of Greenhouse, Lever, Ashby, Workable, SmartRecruiters. Board names come from links on the site (homepage or careers page), else guesses from the domain and name (Greenhouse, Lever, Ashby only: Workable rate-limits guessing, and SmartRecruiters' robots.txt disallows its API for other bots, so those are used only when linked). Counts jobs in India (or an Indian city) dated on/after the cutoff: count, newest date, one URL. |
+| Google News RSS | Items in the window whose headline names the company (LinkedIn/X links skipped). For seg1/seg3 the headline must mention India. As of December 2026 news.google.com's robots.txt disallows `/rss/search`, so this source is skipped and shows as "news: robots.txt disallows" in the summary. |
+
+Every request sends User-Agent `anchors-research-bot`, has timeouts, waits about 1 second between
+requests to the same host, and obeys robots.txt (RFC 9309: a 4xx robots.txt means no rules). Sources whose
+robots.txt disallows this use are skipped and counted in the summary; nothing tries to get around a block.
+No LinkedIn or X.
+
+**Verdicts:** `qualifies` (AI product, fresh dated India evidence, 51-500), `small` (same, 11-50),
+`unsure` (no fresh dated evidence, or product/AI not confirmed), `reject` (services firm, or the homepage
+shows no AI). Undated or older evidence is "stale" and never qualifies. Each row has a one-line reason and
+the evidence dates and URLs.
+
+## Run it (locally)
+
+```
+pip install -r requirements.txt
+python -m ai_companies.run --seeds PATH/seeds.csv --leaveout PATH/leaveout.csv --out PATH/outdir
+python -m pytest -q tests/test_ai_companies*.py      # offline tests, synthetic data only
+```
+
+Outputs in `--out`: `candidates.csv` (all researched companies, best first), `left_out.csv`,
+`summary.md` (counts per segment and per source), and `results.jsonl` (a cache, so a stopped run resumes).
+Settings (env vars, defaults in `ai_companies/config.py`): `AI_MAX_AGE_DAYS` 30, `AI_HOST_GAP_SECONDS` 1,
+`AI_WORKERS` 16, `AI_MAX_TOKEN_GUESSES` 2.
+
+It runs locally on purpose: the inputs and results are private, and a public repo's Actions logs and
+artifacts are public. `.github/workflows/ai-companies.yml` (manual only) just runs the offline tests.
