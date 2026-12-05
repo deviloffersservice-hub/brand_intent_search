@@ -18,6 +18,9 @@ SERVICES_PATTERNS = [
     r"\bcorporate training\b", r"\bbootcamps?\b", r"\bhire (?:dedicated |remote )?developers\b",
     r"\bcustom software development\b", r"\bsystem integrators?\b", r"\b(?:digital|marketing|creative) agency\b",
     r"\btalent solutions\b", r"\bmanaged services\b",
+    # training institutes / education programmes
+    r"\bupskill(?:ing)?\b", r"\b(?:executive|certification|certificate|pg|post ?graduate|degree) "
+    r"(?:programs?|programmes?|courses?)\b", r"\benrol(?:l)? now\b", r"\badmissions?\b",
 ]
 PRODUCT_PATTERNS = [
     r"\bplatform\b", r"\bpricing\b", r"\b(?:book|request|get|schedule) a demo\b", r"\bapi\b",

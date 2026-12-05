@@ -24,6 +24,10 @@ def parse_date(value) -> date | None:
     try:
         return parsedate_to_datetime(text).astimezone(timezone.utc).date()
     except (TypeError, ValueError, IndexError):
+        pass
+    try:  # "2026-03-02 22:02:20 UTC" and similar: the leading ISO date is enough
+        return date.fromisoformat(text[:10])
+    except ValueError:
         return None
 
 

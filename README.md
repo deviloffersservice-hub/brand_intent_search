@@ -128,29 +128,47 @@ refuses to write anywhere else inside the repo.
 
 | Source | What counts |
 |---|---|
-| Homepage | Regex: services words (staffing, consulting, IT services, outsourcing, offshore, development company, solutions provider, recruitment, training institute...) vs product words (platform, pricing, book a demo, API, sign up...); AI words. A link to a job board or careers page is followed once. |
-| Job boards | Public APIs of Greenhouse, Lever, Ashby, Workable, SmartRecruiters. Board names come from links on the site (homepage or careers page), else guesses from the domain and name (Greenhouse, Lever, Ashby only: Workable rate-limits guessing, and SmartRecruiters' robots.txt disallows its API for other bots, so those are used only when linked). A guessed board counts only if its jobs mention the company's domain or name, so a same-named board of another company is skipped. Counts jobs in India (or an Indian city) dated on/after the cutoff: count, newest date, one URL. |
-| Google News RSS | Items in the window whose headline names the company (LinkedIn/X links skipped). For seg1/seg3 the headline must mention India. As of December 2026 news.google.com's robots.txt disallows `/rss/search`, so this source is skipped and shows as "news: robots.txt disallows" in the summary. |
+| Homepage | Regex: services words (staffing, consulting, IT services, outsourcing, offshore, development company, solutions provider, recruitment, training institute, upskilling/certification programmes...) vs product words (platform, pricing, book a demo, API, sign up...); AI words. A careers-page link is followed once. |
+| Global job boards | Public APIs of Greenhouse, Lever, Ashby, Workable, SmartRecruiters. Board names come from links on the site (homepage or careers page), else guesses from the domain and name (Greenhouse, Lever, Ashby only: Workable rate-limits guessing, and SmartRecruiters' robots.txt disallows its API for other bots, so those are used only when linked). A guessed board counts only if its data, a job URL or the first job page names the company's domain. |
+| Indian job boards | Keka (`/careers/api/jobs/default/active`), Zoho Recruit (jobs embedded in the careers page), Freshteam (JobPosting on each job page), Darwinbox (only when linked, and only if the page carries JobPosting data). Linked boards first, then guesses from the domain; a guessed board counts only if its company name or website matches. |
+| Own careers page | schema.org `JobPosting` (JSON-LD) with `datePosted` on the homepage or careers page. |
+| Indian news feeds | Read once per run: Inc42, Entrackr, ET Tech (several sections), VCCircle (news sitemap). Items in the window whose headline or summary contains the company name as written (one-word names under 5 letters are skipped). Being Indian outlets, a mention counts as India evidence. Not used: YourStory (its robots.txt shuts out AI agents by name), Moneycontrol (403), feed paging on Inc42 (disallowed). |
+| Google News RSS | Items in the window whose headline names the company (LinkedIn/X links skipped). As of December 2026 news.google.com's robots.txt disallows `/rss/search`, so this source is skipped and shows as "news: robots.txt disallows" in the summary. |
 
-Every request sends User-Agent `anchors-research-bot`, has timeouts, waits about 1 second between
-requests to the same host, and obeys robots.txt (RFC 9309: a 4xx robots.txt means no rules). Sources whose
+Jobs count when they are in India (or an Indian city) and dated on/after the cutoff. Every request sends
+User-Agent `anchors-research-bot`, has timeouts, waits about 1 second between requests to the same host,
+backs off on 429, and obeys robots.txt (RFC 9309: a 4xx robots.txt means no rules). Sources whose
 robots.txt disallows this use are skipped and counted in the summary; nothing tries to get around a block.
 No LinkedIn or X.
 
-**Verdicts:** `qualifies` (AI product, fresh dated India evidence, 51-500), `small` (same, 11-50),
-`unsure` (no fresh dated evidence, or product/AI not confirmed), `reject` (services firm, or the homepage
-shows no AI). Undated or older evidence is "stale" and never qualifies. Each row has a one-line reason and
-the evidence dates and URLs.
+**Verdicts:**
+
+| Verdict | Meaning | `evidence_type` |
+|---|---|---|
+| `qualifies` | AI product, fresh dated India evidence, 51-500 | `jobs` or `news` |
+| `small` | same, 11-50 | `jobs` or `news` |
+| `qualifies (Apollo signal only)` | AI product, no other fresh evidence; the only signal is the seed's Apollo filter (India job posted in the window). Apollo data, not independently verified. Kept separate so it can be filtered. | `apollo_job_filter` |
+| `unsure` | product/AI not confirmed, or nothing fresh | |
+| `reject` | services firm, or the homepage shows no AI | |
+
+Undated or older evidence is "stale" and never qualifies. Each row has a one-line reason and the evidence
+date and URL.
+
+**Manual review** lives in a local CSV passed with `--overrides` (`domain,verdict,fit,notes`; empty cells
+keep the pipeline's value). Use it to drop a company, demote one, tag `fit` (e.g. "AI-adjacent") or add notes.
 
 ## Run it (locally)
 
 ```
 pip install -r requirements.txt
-python -m ai_companies.run --seeds PATH/seeds.csv --leaveout PATH/leaveout.csv --out PATH/outdir
+python -m ai_companies.run --seeds PATH/seeds.csv --leaveout PATH/leaveout.csv --out PATH/outdir \
+    [--overrides PATH/overrides.csv] [--redo unsure,qualifies]   # --redo: research cached rows with these verdicts again
 python -m pytest -q tests/test_ai_companies*.py      # offline tests, synthetic data only
 ```
 
-Outputs in `--out`: `candidates.csv` (all researched companies, best first), `left_out.csv`,
+Outputs in `--out`: `candidates.csv` (all researched companies, best first), `clean_list.csv` (only
+`qualifies`, `small` and Apollo-only rows: company, domain, segment, size_bucket, fit, verdict, evidence_type,
+evidence_date, evidence_url, notes), `left_out.csv`,
 `summary.md` (counts per segment and per source), and `results.jsonl` (a cache, so a stopped run resumes).
 Settings (env vars, defaults in `ai_companies/config.py`): `AI_MAX_AGE_DAYS` 30, `AI_HOST_GAP_SECONDS` 1,
 `AI_WORKERS` 16, `AI_MAX_TOKEN_GUESSES` 2.

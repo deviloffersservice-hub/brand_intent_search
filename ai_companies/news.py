@@ -20,10 +20,12 @@ class NewsItem:
     published: date | None
     source: str
     source_url: str
+    summary: str = ""
+    india_outlet: bool = False  # from an India-focused outlet: the story is about the Indian market
 
     @property
     def mentions_india(self) -> bool:
-        return bool(INDIA_RE.search(self.title))
+        return self.india_outlet or bool(INDIA_RE.search(self.title))
 
 
 def rss_url(company: str) -> str:
@@ -44,7 +46,8 @@ def parse_rss(xml_text: str) -> list[NewsItem] | None:
         src = it.find("source")
         items.append(NewsItem((it.findtext("title") or "").strip(), (it.findtext("link") or "").strip(),
                               parse_date(it.findtext("pubDate")), (src.text or "").strip() if src is not None else "",
-                              src.get("url", "") if src is not None else ""))
+                              src.get("url", "") if src is not None else "",
+                              re.sub(r"<[^>]+>", " ", it.findtext("description") or "")[:1000]))
     return items
 
 

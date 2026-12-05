@@ -23,14 +23,26 @@ def test_verdicts():
     assert decide(Evidence("seg1", "51-500", PRODUCT, JOBS, ())).verdict == "qualifies"
     assert decide(Evidence("seg1", "11-50", PRODUCT, JOBS, ())).verdict == "small"
     assert decide(Evidence("seg1", "51-500", SERVICES, JOBS, ())).verdict == "reject"
-    stale = decide(Evidence("seg1", "51-500", PRODUCT, None, ()))
-    assert (stale.verdict, stale.freshness) == ("unsure", "stale")
     assert decide(Evidence("seg1", "51-500", None, JOBS, ())).verdict == "unsure"
+    assert decide(Evidence("seg1", "51-500", PRODUCT, JOBS, ())).evidence_type == "jobs"
+
+
+def test_ai_product_without_fresh_evidence_is_apollo_signal_only():
+    v = decide(Evidence("seg1", "51-500", PRODUCT, None, ()))
+    assert (v.verdict, v.freshness, v.evidence_type) == ("qualifies (Apollo signal only)", "stale", "apollo_job_filter")
+    assert "not independently verified" in v.reason
+    unclear = classify_text("Welcome to Acme AI", "Acme AI")
+    assert decide(Evidence("seg1", "51-500", unclear, None, ())).verdict == "unsure"
+    assert decide(Evidence("seg1", "51-500", SERVICES, None, ())).verdict == "reject"
 
 
 def test_news_must_mention_india_outside_india_hq():
-    assert decide(Evidence("seg1", "51-500", PRODUCT, None, NEWS_US)).verdict == "unsure"
-    assert decide(Evidence("seg2", "51-500", PRODUCT, None, NEWS_US)).verdict == "qualifies"
+    assert decide(Evidence("seg1", "51-500", PRODUCT, None, NEWS_US)).verdict == "qualifies (Apollo signal only)"
+    v = decide(Evidence("seg2", "51-500", PRODUCT, None, NEWS_US))
+    assert (v.verdict, v.evidence_type) == ("qualifies", "news")
+    from dataclasses import replace
+    indian_outlet = (replace(NEWS_US[0], india_outlet=True),)
+    assert decide(Evidence("seg1", "51-500", PRODUCT, None, indian_outlet)).verdict == "qualifies"
 
 
 class FakeFetcher:
@@ -70,6 +82,10 @@ def test_pipeline_end_to_end(tmp_path, monkeypatch):
     assert "Hooli" not in rows and "Hooli" in (out / "left_out.csv").read_text()
     assert not any("hooli" in u for u in fake.seen)
     assert "| seg1 | 1 | 0 | 1 |" in (out / "summary.md").read_text()
+    clean = list(csv.DictReader(open(out / "clean_list.csv")))
+    assert [c["company"] for c in clean] == ["Acme AI"]
+    assert clean[0]["evidence_type"] == "jobs" and clean[0]["evidence_url"] == "https://example.test/gh/7"
+    assert clean[0]["fit"] == "AI product"
 
 
 def test_out_dir_inside_repo_is_refused():

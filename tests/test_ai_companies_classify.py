@@ -50,3 +50,8 @@ def test_careers_link_same_site_only():
     html = '<a href="https://other.com/jobs">no</a><a href="/company/careers">yes</a>'
     assert careers_link(html, "https://www.acme.ai/") == "https://www.acme.ai/company/careers"
     assert careers_link('<a href="https://other.com/jobs">no</a>', "https://acme.ai/") is None
+
+
+def test_education_programmes_count_as_services():
+    text = "Upskill with our executive programs in AI. Enroll now. Admissions open. Pricing. Sign up."
+    assert classify_text(text, "Acme Academy AI").business == SERVICES
